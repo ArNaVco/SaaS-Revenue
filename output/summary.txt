@@ -1,0 +1,11 @@
+MRR 496,289 | ARR 5,955,468 | active 1376
+Churn AUC 0.829 | MRR at risk (3 months) 47,963
+Forecast MAPE 3.7% | no-change baseline 4.2%
+                    size      mean
+billing plan                      
+Annual  Basic        459  0.777778
+        Enterprise    72  0.805556
+        Pro          318  0.742138
+Monthly Basic       8882  0.941117
+        Enterprise  1687  0.944280
+        Pro         5591  0.944733
