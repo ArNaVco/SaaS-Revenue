@@ -1,0 +1,5 @@
+MRR = CALCULATE(SUM(subscriptions[mrr]), LASTDATE(subscriptions[month]))
+ARR = [MRR] * 12
+Active Customers = CALCULATE(DISTINCTCOUNT(subscriptions[customer_id]), LASTDATE(subscriptions[month]))
+ARPA = DIVIDE([MRR], [Active Customers])
+MRR at Risk = SUM(customer_risk[mrr_at_risk])
