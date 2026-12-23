@@ -1,0 +1,37 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SaaS revenue and churn</title>
+<style>
+:root{--bg:#f5f7f6;--ink:#17302a;--a:#0b7a5f;--l:#c8d6d1;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#10201c;--ink:#e5f0ec;--a:#4fd1ac;--l:#2f4a43;color-scheme:dark}}
+body{font:15px system-ui,sans-serif;background:var(--bg);color:var(--ink);max-width:960px;margin:auto;padding:20px}
+#kpi{display:flex;flex-wrap:wrap;gap:32px}#kpi b{display:block;font-size:30px}
+svg{width:100%;height:220px}polyline{fill:none;stroke:var(--a);stroke-width:2;vector-effect:non-scaling-stroke}
+div.w{overflow-x:auto}td,th{padding:5px 10px;border-bottom:1px solid var(--l);text-align:right}
+</style>
+<h1>SaaS revenue and churn</h1><p>Synthetic data.</p>
+<div id="kpi">Loading</div>
+<h2>Monthly recurring revenue</h2><svg id="chart" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="MRR actual and forecast"></svg><p id="range"></p>
+<h2>Highest revenue at risk</h2><div class="w"><table id="risk"></table></div>
+<h2>Renewal rates</h2><div class="w"><table id="ren"></table></div>
+<h2>Customer segments</h2><div class="w"><table id="seg"></table></div>
+<h2>Model results</h2><div class="w"><pre id="sum"></pre></div>
+<script>
+const BASE='https://raw.githubusercontent.com/ArNaVco/SaaS-Revenue/main/output/';
+const $=i=>document.getElementById(i), n=v=>Math.round(v).toLocaleString('en-US'), pct=v=>Math.round(v*100)+'%';
+const text=async f=>{const r=await fetch(BASE+f);if(!r.ok)throw Error(f+' '+r.status);return r.text()};
+const csv=async f=>{const [h,...rows]=(await text(f)).trim().split(/\r?\n/).map(l=>l.split(','));return rows.map(r=>Object.fromEntries(h.map((k,i)=>[k,r[i]])))};
+const table=(id,head,rows)=>$(id).innerHTML='<tr>'+head.map(h=>'<th>'+h).join('')+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c).join('')).join('');
+(async()=>{
+  const [k,f,risk,ren,seg,sum]=await Promise.all(['monthly_kpis','forecast','customer_risk','renewals','segments'].map(x=>csv(x+'.csv')).concat(text('summary.txt')));
+  const now=k.at(-1), atRisk=risk.reduce((a,r)=>a+ +r.mrr_at_risk,0);
+  $('kpi').innerHTML=[['MRR',now.mrr],['ARR',now.arr],['Active customers',risk.length],['MRR at risk, 3 months',atRisk]].map(([a,b])=>`<div>${a}<b>${n(b)}</b></div>`).join('');
+  const all=k.concat(f), max=Math.max(...all.map(r=>+r.mrr));
+  const pts=(a,o)=>a.map((r,i)=>`${(i+o)/(all.length-1)*100},${98-r.mrr/max*95}`).join(' ');
+  $('chart').innerHTML=`<polyline points="${pts(k,0)}"/><polyline stroke-dasharray="5 5" points="${pts([now,...f],k.length-1)}"/>`;
+  $('range').textContent=`${k[0].month} to ${f.at(-1).month}. Dashed line is the forecast. Peak ${n(max)}.`;
+  table('risk',['Customer','Plan','MRR','Churn risk','MRR at risk'],risk.slice(0,10).map(r=>[r.customer_id,r.plan,n(r.mrr),pct(r.churn_risk),n(r.mrr_at_risk)]));
+  table('ren',['Billing','Plan','Renewals due','Renewed'],ren.map(r=>[r.billing,r.plan,r.size,pct(r.mean)]));
+  table('seg',['Segment','Customers','Avg MRR','Avg months','Avg logins','Avg CLV'],seg.map(r=>[+r.cluster+1,r.customers,n(r.mrr),n(r.tenure),n(r.logins),n(r.clv)]));
+  $('sum').textContent=sum;
+})().catch(e=>$('kpi').textContent='Could not load data: '+e.message);
+</script>
